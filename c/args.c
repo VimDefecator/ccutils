@@ -19,6 +19,7 @@ enum {
     DST_PTR_TYPE_DIRECT,
     DST_PTR_TYPE_ARRAY,
     DST_PTR_TYPE_CALLBACK,
+    DST_PTR_TYPE_CALLBACK_WITH_CONTEXT,
     DST_PTR_TYPE_SKIP,
 };
 
@@ -98,6 +99,8 @@ static bool parse_argdef(argdef_t *def, substr_t ss_argdef)
             def->ptr_type = DST_PTR_TYPE_ARRAY;
         } else if (substr_eq_str(ss_count, "cb")) {
             def->ptr_type = DST_PTR_TYPE_CALLBACK;
+        } else if (substr_eq_str(ss_count, "cbctx")) {
+            def->ptr_type = DST_PTR_TYPE_CALLBACK_WITH_CONTEXT;
         } else if (substr_eq_str(ss_count, "skip")) {
             def->ptr_type = DST_PTR_TYPE_SKIP;
         } else {
@@ -313,6 +316,32 @@ bool argscanf(char **argv, const char *fmt, ...)
             }
             *count = i;
         } else if (def.ptr_type == DST_PTR_TYPE_CALLBACK) {
+            void *cb = va_arg(va, void *);
+
+            char **argp = argv;
+            for (const char *arg; (arg = find_arg(argp, &def, fmt, &argp));) {
+                switch (def.type) {
+                    case DST_TYPE_FLAG:
+                        ((void (*)())cb)();
+                    break;
+                    case DST_TYPE_INT:
+                        ((void (*)(int))cb)(strtol(arg, NULL, 10));
+                    break;
+                    case DST_TYPE_LONG:
+                        ((void (*)(long))cb)(strtol(arg, NULL, 10));
+                    break;
+                    case DST_TYPE_FLOAT:
+                        ((void (*)(float))cb)(strtod(arg, NULL));
+                    break;
+                    case DST_TYPE_DOUBLE:
+                        ((void (*)(double))cb)(strtod(arg, NULL));
+                    break;
+                    case DST_TYPE_STRING:
+                        ((void (*)(const char *))cb)(arg);
+                    break;
+                }
+            }
+        } else if (def.ptr_type == DST_PTR_TYPE_CALLBACK_WITH_CONTEXT) {
             void *cb = va_arg(va, void *);
             void *ctx = va_arg(va, void *);
 
